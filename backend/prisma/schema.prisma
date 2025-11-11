@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ARTIST
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  IN_PRODUCTION
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum BrandingMethod {
+  SCREEN_PRINTING
+  DIRECT_TO_GARMENT
+  DYE_SUBLIMATION
+  HEAT_PRESS
+  VINYL_CUTTING
+  DIGITAL_EMBROIDERY
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String?
+  name          String
+  phone         String?
+  address       String?
+  role          UserRole  @default(CUSTOMER)
+  googleId      String?   @unique
+  avatar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  designs       Design[]
+  orders        Order[]
+  artistProfile Artist?
+  
+  @@index([email])
+  @@index([role])
+}
+
+model Artist {
+  id              String    @id @default(uuid())
+  userId          String    @unique
+  commissionRate  Float     @default(0.15)
+  bio             String?
+  portfolio       String?
+  totalEarnings   Float     @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templates       Template[]
+  
+  @@index([userId])
+}
+
+model Garment {
+  id          String    @id @default(uuid())
+  type        String
+  name        String
+  description String?
+  basePrice   Float
+  sizes       String[]
+  colors      String[]
+  mockupImage String
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  designs     Design[]
+  orders      Order[]
+  
+  @@index([type])
+  @@index([isActive])
+}
+
+model Design {
+  id            String    @id @default(uuid())
+  userId        String
+  garmentId     String
+  title         String
+  designData    String
+  previewImage  String?
+  isApproved    Boolean   @default(false)
+  isDraft       Boolean   @default(true)
+  revisionNotes String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  garment       Garment   @relation(fields: [garmentId], references: [id])
+  orders        Order[]
+  
+  @@index([userId])
+  @@index([garmentId])
+  @@index([isDraft])
+}
+
+model Template {
+  id          String    @id @default(uuid())
+  artistId    String
+  title       String
+  description String?
+  imagePath   String
+  previewImage String?
+  price       Float     @default(0)
+  downloads   Int       @default(0)
+  views       Int       @default(0)
+  tags        String[]
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  artist      Artist    @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  
+  @@index([artistId])
+  @@index([isActive])
+}
+
+model Order {
+  id              String          @id @default(uuid())
+  userId          String
+  designId        String
+  garmentId       String
+  quantity        Int
+  sizeBreakdown   String
+  brandingMethod  BrandingMethod
+  totalPrice      Float
+  orderStatus     OrderStatus     @default(PENDING)
+  paymentStatus   PaymentStatus   @default(PENDING)
+  trackingNumber  String?
+  notes           String?
+  approvedAt      DateTime?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  user            User            @relation(fields: [userId], references: [id])
+  design          Design          @relation(fields: [designId], references: [id])
+  garment         Garment         @relation(fields: [garmentId], references: [id])
+  payment         Payment?
+  
+  @@index([userId])
+  @@index([orderStatus])
+  @@index([paymentStatus])
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  orderId         String        @unique
+  stripePaymentId String?
+  amount          Float
+  paymentMethod   String
+  status          PaymentStatus @default(PENDING)
+  transactionId   String?
+  receiptUrl      String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  order           Order         @relation(fields: [orderId], references: [id])
+  
+  @@index([orderId])
+  @@index([status])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String
+  isRead    Boolean   @default(false)
+  link      String?
+  createdAt DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([isRead])
+}
