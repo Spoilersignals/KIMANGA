@@ -11,10 +11,12 @@ export default function Register() {
     password: '',
     name: '',
     phone: '',
-    role: 'CUSTOMER' as 'CUSTOMER' | 'ARTIST',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showVerification, setShowVerification] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,15 +24,73 @@ export default function Register() {
     setLoading(true);
 
     try {
-      const response = await authAPI.register(formData);
-      setAuth(response.data.user, response.data.token);
-      navigate('/dashboard');
+      await authAPI.register(formData);
+      setRegisteredEmail(formData.email);
+      setShowVerification(true);
     } catch (err: any) {
       setError(err.response?.data?.error || 'Registration failed');
     } finally {
       setLoading(false);
     }
   };
+
+  const handleVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await authAPI.verifyEmail(registeredEmail, verificationCode);
+      setAuth(response.data.user, response.data.token);
+      navigate('/dashboard');
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Verification failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (showVerification) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
+        <div className="card max-w-md w-full">
+          <h2 className="text-3xl font-bold text-center mb-6">Verify Your Email</h2>
+          
+          {error && (
+            <div className="bg-red-50 text-red-600 p-3 rounded-lg mb-4">
+              {error}
+            </div>
+          )}
+
+          <p className="text-center text-gray-600 mb-6">
+            We've sent a 6-digit verification code to <strong>{registeredEmail}</strong>
+          </p>
+
+          <form onSubmit={handleVerification} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Verification Code</label>
+              <input
+                type="text"
+                className="input-field text-center text-2xl tracking-widest"
+                value={verificationCode}
+                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="000000"
+                maxLength={6}
+                required
+              />
+              <p className="text-xs text-gray-500 mt-1 text-center">
+                Code expires in 15 minutes
+              </p>
+            </div>
+
+            <button type="submit" className="w-full btn-primary" disabled={loading || verificationCode.length !== 6}>
+              {loading ? 'Verifying...' : 'Verify Email'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
@@ -88,17 +148,7 @@ export default function Register() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Account Type</label>
-            <select
-              className="input-field"
-              value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as any })}
-            >
-              <option value="CUSTOMER">Customer</option>
-              <option value="ARTIST">Artist</option>
-            </select>
-          </div>
+
 
           <button type="submit" className="w-full btn-primary" disabled={loading}>
             {loading ? 'Creating account...' : 'Register'}

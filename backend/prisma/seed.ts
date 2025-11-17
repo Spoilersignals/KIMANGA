@@ -21,6 +21,7 @@ async function main() {
       role: UserRole.ADMIN,
       phone: '+254700000000',
       address: 'Nairobi, Kenya',
+      emailVerified: true,
     },
   });
 
@@ -35,6 +36,7 @@ async function main() {
       name: 'Jane Artist',
       role: UserRole.ARTIST,
       phone: '+254711111111',
+      emailVerified: true,
       artistProfile: {
         create: {
           commissionRate: 0.15,
@@ -56,6 +58,7 @@ async function main() {
       role: UserRole.CUSTOMER,
       phone: '+254722222222',
       address: '123 Main St, Nairobi',
+      emailVerified: true,
     },
   });
 

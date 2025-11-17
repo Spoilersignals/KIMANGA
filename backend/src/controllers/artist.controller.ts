@@ -70,3 +70,63 @@ export const updateArtistProfile = async (req: AuthRequest, res: Response): Prom
     return res.status(500).json({ error: 'Failed to update profile' });
   }
 };
+
+export const getArtistOrders = async (req: AuthRequest, res: Response): Promise<Response> => {
+  try {
+    const artist = await prisma.artist.findUnique({
+      where: { userId: req.user!.id },
+    });
+
+    if (!artist) {
+      return res.status(404).json({ error: 'Artist profile not found' });
+    }
+
+    const orders = await prisma.order.findMany({
+      where: { artistId: artist.id },
+      include: {
+        design: { include: { garment: true } },
+        garment: true,
+        payment: true,
+        user: { select: { id: true, name: true, email: true, phone: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.json({ orders });
+  } catch (error) {
+    console.error('Get artist orders error:', error);
+    return res.status(500).json({ error: 'Failed to fetch orders' });
+  }
+};
+
+export const getArtistOrderById = async (req: AuthRequest, res: Response): Promise<Response> => {
+  try {
+    const { id } = req.params;
+    const artist = await prisma.artist.findUnique({
+      where: { userId: req.user!.id },
+    });
+
+    if (!artist) {
+      return res.status(404).json({ error: 'Artist profile not found' });
+    }
+
+    const order = await prisma.order.findFirst({
+      where: { id, artistId: artist.id },
+      include: {
+        design: { include: { garment: true } },
+        garment: true,
+        payment: true,
+        user: { select: { id: true, name: true, email: true, phone: true, address: true } },
+      },
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    return res.json({ order });
+  } catch (error) {
+    console.error('Get artist order error:', error);
+    return res.status(500).json({ error: 'Failed to fetch order' });
+  }
+};

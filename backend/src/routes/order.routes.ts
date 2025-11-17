@@ -5,6 +5,7 @@ import {
   createOrder,
   approveOrder,
   trackOrder,
+  confirmPayment,
 } from '../controllers/order.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
@@ -17,5 +18,6 @@ router.get('/:id', getOrderById);
 router.post('/', createOrder);
 router.put('/:id/approve', approveOrder);
 router.get('/:id/track', trackOrder);
+router.post('/:id/confirm-payment', confirmPayment);
 
 export default router;

@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { artistAPI } from '../services/api';
+import { useNavigate } from 'react-router-dom';
 
 export default function ArtistDashboard() {
   const [stats, setStats] = useState<any>(null);
+  const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadDashboard();
+    loadOrders();
   }, []);
 
   const loadDashboard = async () => {
@@ -17,6 +21,15 @@ export default function ArtistDashboard() {
       console.error('Failed to load artist dashboard:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadOrders = async () => {
+    try {
+      const response = await artistAPI.getOrders();
+      setOrders(response.data.orders || []);
+    } catch (error) {
+      console.error('Failed to load artist orders:', error);
     }
   };
 
@@ -68,26 +81,65 @@ export default function ArtistDashboard() {
         </div>
       </div>
 
-      <div className="card">
-        <h2 className="text-xl font-bold mb-4">Recent Templates</h2>
-        {stats?.recentTemplates?.length === 0 ? (
-          <p className="text-gray-500 text-center py-8">No templates uploaded yet</p>
-        ) : (
-          <div className="space-y-3">
-            {stats?.recentTemplates?.map((template: any) => (
-              <div key={template.id} className="flex justify-between items-center border-b pb-3">
-                <div>
-                  <p className="font-medium">{template.title}</p>
-                  <p className="text-sm text-gray-500">${template.price.toFixed(2)}</p>
+      <div className="grid md:grid-cols-2 gap-6 mb-8">
+        <div className="card">
+          <h2 className="text-xl font-bold mb-4">Recent Templates</h2>
+          {stats?.recentTemplates?.length === 0 ? (
+            <p className="text-gray-500 text-center py-8">No templates uploaded yet</p>
+          ) : (
+            <div className="space-y-3">
+              {stats?.recentTemplates?.map((template: any) => (
+                <div key={template.id} className="flex justify-between items-center border-b pb-3">
+                  <div>
+                    <p className="font-medium">{template.title}</p>
+                    <p className="text-sm text-gray-500">${template.price.toFixed(2)}</p>
+                  </div>
+                  <div className="text-right text-sm text-gray-600">
+                    <p>{template.downloads} downloads</p>
+                    <p>{template.views} views</p>
+                  </div>
                 </div>
-                <div className="text-right text-sm text-gray-600">
-                  <p>{template.downloads} downloads</p>
-                  <p>{template.views} views</p>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <h2 className="text-xl font-bold mb-4">Customer Orders</h2>
+          {orders.length === 0 ? (
+            <p className="text-gray-500 text-center py-8">No customer orders yet</p>
+          ) : (
+            <div className="space-y-3">
+              {orders.slice(0, 5).map((order: any) => (
+                <div key={order.id} className="flex justify-between items-center border-b pb-3">
+                  <div>
+                    <p className="font-medium">{order.user?.name}</p>
+                    <p className="text-sm text-gray-500">
+                      {order.quantity} items • {order.garment?.name}
+                    </p>
+                    {order.paymentStatus !== 'COMPLETED' && (
+                      <p className="text-xs text-red-600 font-semibold mt-1">
+                        ⚠ Not Paid
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-primary-600">${order.totalPrice.toFixed(2)}</p>
+                    <p className="text-xs text-gray-500">{order.orderStatus}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+              {orders.length > 5 && (
+                <button 
+                  onClick={() => navigate('/artist/orders')} 
+                  className="text-primary-600 text-sm hover:underline w-full text-center mt-2"
+                >
+                  View all {orders.length} orders
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import prisma from '../config/database';
 import { AuthRequest, CreateOrderDto } from '../types';
+import { sendOrderConfirmation } from '../utils/email.util';
 
 const calculatePrice = (
   basePrice: number,
@@ -73,6 +74,10 @@ export const getOrderById = async (req: AuthRequest, res: Response): Promise<Res
 
 export const createOrder = async (req: AuthRequest, res: Response): Promise<Response> => {
   try {
+    if (req.user!.role !== 'CUSTOMER') {
+      return res.status(403).json({ error: 'Only customers can place orders' });
+    }
+
     const { designId, garmentId, quantity, sizeBreakdown, brandingMethod }: CreateOrderDto = req.body;
 
     const garment = await prisma.garment.findUnique({ where: { id: garmentId } });
@@ -80,7 +85,18 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<Resp
       return res.status(404).json({ error: 'Garment not found' });
     }
 
+    const design = await prisma.design.findUnique({
+      where: { id: designId },
+      include: { template: { select: { artistId: true } } },
+    });
+    
+    if (!design || design.userId !== req.user!.id) {
+      return res.status(403).json({ error: 'Design not found or not owned by user' });
+    }
+
     const totalPrice = calculatePrice(garment.basePrice, quantity, brandingMethod);
+
+    const firstArtist = await prisma.artist.findFirst();
 
     const order = await prisma.order.create({
       data: {
@@ -91,6 +107,7 @@ export const createOrder = async (req: AuthRequest, res: Response): Promise<Resp
         sizeBreakdown: JSON.stringify(sizeBreakdown),
         brandingMethod: brandingMethod as any,
         totalPrice,
+        artistId: firstArtist?.id ?? null,
       },
       include: {
         design: { include: { garment: true } },
@@ -120,6 +137,10 @@ export const approveOrder = async (req: AuthRequest, res: Response): Promise<Res
     }
 
     if (approved) {
+      if (order.paymentStatus !== 'COMPLETED') {
+        return res.status(400).json({ error: 'Payment required before approval' });
+      }
+
       await prisma.order.update({
         where: { id },
         data: {
@@ -154,6 +175,53 @@ export const approveOrder = async (req: AuthRequest, res: Response): Promise<Res
   } catch (error) {
     console.error('Approve order error:', error);
     return res.status(500).json({ error: 'Failed to approve order' });
+  }
+};
+
+export const confirmPayment = async (req: AuthRequest, res: Response): Promise<Response> => {
+  try {
+    const { id } = req.params;
+    const { paymentMethod, transactionId, paymentDetails } = req.body;
+
+    const order = await prisma.order.findFirst({
+      where: { id, userId: req.user!.id },
+      include: { user: true },
+    });
+
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    if (order.paymentStatus === 'COMPLETED') {
+      return res.status(400).json({ error: 'Order already paid' });
+    }
+
+    await prisma.$transaction([
+      prisma.payment.create({
+        data: {
+          orderId: order.id,
+          amount: order.totalPrice,
+          paymentMethod,
+          transactionId,
+          status: 'COMPLETED',
+        },
+      }),
+      prisma.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: 'COMPLETED',
+          orderStatus: 'APPROVED',
+          approvedAt: new Date(),
+        },
+      }),
+    ]);
+
+    await sendOrderConfirmation(order.user.email, order);
+
+    return res.json({ success: true, message: 'Payment confirmed successfully' });
+  } catch (error) {
+    console.error('Confirm payment error:', error);
+    return res.status(500).json({ error: 'Failed to confirm payment' });
   }
 };
 

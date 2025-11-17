@@ -1,15 +1,17 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import prisma from '../config/database';
 import { generateToken } from '../utils/jwt.util';
+import { sendVerificationEmail } from '../utils/email.util';
 import { AuthRequest, RegisterDto, LoginDto } from '../types';
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 export const register = async (req: Request, res: Response): Promise<Response> => {
   try {
-    const { email, password, name, phone, address, role }: RegisterDto = req.body;
+    const { email, password, name, phone, address }: RegisterDto = req.body;
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
@@ -17,6 +19,8 @@ export const register = async (req: Request, res: Response): Promise<Response> =
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const verificationToken = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationExpiresAt = new Date(Date.now() + 1000 * 60 * 15);
 
     const user = await prisma.user.create({
       data: {
@@ -25,17 +29,17 @@ export const register = async (req: Request, res: Response): Promise<Response> =
         name,
         phone,
         address,
-        role: role || 'CUSTOMER',
-        ...(role === 'ARTIST' && {
-          artistProfile: {
-            create: {
-              commissionRate: 0.15,
-            },
-          },
-        }),
+        role: 'CUSTOMER',
+        emailVerified: false,
+        verificationToken,
+        verificationExpiresAt,
       },
       include: { artistProfile: true },
     });
+
+
+
+    await sendVerificationEmail(user.email, user.name, user.verificationToken!);
 
     const token = generateToken(user.id);
 
@@ -48,8 +52,10 @@ export const register = async (req: Request, res: Response): Promise<Response> =
         phone: user.phone,
         address: user.address,
         avatar: user.avatar,
+        emailVerified: user.emailVerified,
       },
       token,
+      message: 'Registration successful. Please check your email to verify your account.',
     });
   } catch (error) {
     console.error('Register error:', error);
@@ -73,6 +79,10 @@ export const login = async (req: Request, res: Response): Promise<Response> => {
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    if (!user.emailVerified) {
+      return res.status(403).json({ error: 'Please verify your email before logging in' });
     }
 
     const token = generateToken(user.id);
@@ -167,5 +177,52 @@ export const getCurrentUser = async (req: AuthRequest, res: Response): Promise<R
   } catch (error) {
     console.error('Get current user error:', error);
     return res.status(500).json({ error: 'Failed to get user' });
+  }
+};
+
+export const verifyEmail = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const { email, code } = req.body;
+    const now = new Date();
+
+    const user = await prisma.user.findFirst({
+      where: {
+        email,
+        verificationToken: code,
+        verificationExpiresAt: { gt: now },
+      },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        emailVerified: true,
+        verificationToken: null,
+        verificationExpiresAt: null,
+      },
+    });
+
+    const token = generateToken(user.id);
+
+    return res.json({ 
+      message: 'Email verified successfully',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        phone: user.phone,
+        address: user.address,
+        avatar: user.avatar,
+      },
+      token,
+    });
+  } catch (error) {
+    console.error('Verify email error:', error);
+    return res.status(500).json({ error: 'Email verification failed' });
   }
 };

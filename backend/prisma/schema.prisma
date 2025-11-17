@@ -38,22 +38,30 @@ enum BrandingMethod {
   DIGITAL_EMBROIDERY
 }
 
+enum CodePurpose {
+  ARTIST_REGISTRATION
+}
+
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  password      String?
-  name          String
-  phone         String?
-  address       String?
-  role          UserRole  @default(CUSTOMER)
-  googleId      String?   @unique
-  avatar        String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                      String    @id @default(uuid())
+  email                   String    @unique
+  password                String?
+  name                    String
+  phone                   String?
+  address                 String?
+  role                    UserRole  @default(CUSTOMER)
+  googleId                String?   @unique
+  avatar                  String?
+  emailVerified           Boolean   @default(false)
+  verificationToken       String?
+  verificationExpiresAt   DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
   
-  designs       Design[]
-  orders        Order[]
-  artistProfile Artist?
+  designs                 Design[]
+  orders                  Order[]
+  artistProfile           Artist?
+  paymentCodes            PaymentCode[]
   
   @@index([email])
   @@index([role])
@@ -71,6 +79,7 @@ model Artist {
   
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   templates       Template[]
+  orders          Order[]
   
   @@index([userId])
 }
@@ -99,6 +108,7 @@ model Design {
   id            String    @id @default(uuid())
   userId        String
   garmentId     String
+  templateId    String?
   title         String
   designData    String
   previewImage  String?
@@ -110,10 +120,12 @@ model Design {
   
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   garment       Garment   @relation(fields: [garmentId], references: [id])
+  template      Template? @relation(fields: [templateId], references: [id])
   orders        Order[]
   
   @@index([userId])
   @@index([garmentId])
+  @@index([templateId])
   @@index([isDraft])
 }
 
@@ -133,6 +145,7 @@ model Template {
   updatedAt   DateTime  @updatedAt
   
   artist      Artist    @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  designs     Design[]
   
   @@index([artistId])
   @@index([isActive])
@@ -143,6 +156,7 @@ model Order {
   userId          String
   designId        String
   garmentId       String
+  artistId        String?
   quantity        Int
   sizeBreakdown   String
   brandingMethod  BrandingMethod
@@ -160,9 +174,11 @@ model Order {
   user            User            @relation(fields: [userId], references: [id])
   design          Design          @relation(fields: [designId], references: [id])
   garment         Garment         @relation(fields: [garmentId], references: [id])
+  artist          Artist?         @relation(fields: [artistId], references: [id])
   payment         Payment?
   
   @@index([userId])
+  @@index([artistId])
   @@index([orderStatus])
   @@index([paymentStatus])
 }
@@ -197,4 +213,18 @@ model Notification {
   
   @@index([userId])
   @@index([isRead])
+}
+
+model PaymentCode {
+  code          String       @id
+  purpose       CodePurpose
+  isUsed        Boolean      @default(false)
+  usedByUserId  String?
+  usedAt        DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime     @default(now())
+  
+  usedByUser    User?        @relation(fields: [usedByUserId], references: [id])
+  
+  @@index([purpose, isUsed])
 }

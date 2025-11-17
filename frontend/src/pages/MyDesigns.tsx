@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { designAPI } from '../services/api';
 import { Design } from '../types';
 
 export default function MyDesigns() {
+  const navigate = useNavigate();
   const [designs, setDesigns] = useState<Design[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -80,7 +81,15 @@ export default function MyDesigns() {
                 </span>
               </div>
               <div className="flex gap-2">
-                <Link to={`/designs/${design.id}/edit`} className="btn-primary flex-1 text-center text-sm py-2">
+                {!design.isDraft && (
+                  <button
+                    onClick={() => navigate(`/orders/new?designId=${design.id}`)}
+                    className="btn-primary flex-1 text-sm py-2"
+                  >
+                    Order Now
+                  </button>
+                )}
+                <Link to={`/designs/${design.id}/edit`} className="btn-secondary flex-1 text-center text-sm py-2">
                   Edit
                 </Link>
                 <button

@@ -36,6 +36,7 @@ export const authAPI = {
   login: (data: any) => api.post('/auth/login', data),
   googleAuth: (token: string) => api.post('/auth/google', { token }),
   getCurrentUser: () => api.get('/auth/me'),
+  verifyEmail: (email: string, code: string) => api.post('/auth/verify-email', { email, code }),
 };
 
 export const designAPI = {
@@ -52,6 +53,7 @@ export const orderAPI = {
   create: (data: any) => api.post('/orders', data),
   approve: (id: string, data: any) => api.put(`/orders/${id}/approve`, data),
   track: (id: string) => api.get(`/orders/${id}/track`),
+  confirmPayment: (id: string, data: any) => api.post(`/orders/${id}/confirm-payment`, data),
 };
 
 export const garmentAPI = {
@@ -69,6 +71,8 @@ export const templateAPI = {
 export const artistAPI = {
   getDashboard: () => api.get('/artists/dashboard'),
   updateProfile: (data: any) => api.put('/artists/profile', data),
+  getOrders: () => api.get('/artists/orders'),
+  getOrderById: (id: string) => api.get(`/artists/orders/${id}`),
 };
 
 export const adminAPI = {

@@ -4,12 +4,16 @@ import Layout from './components/Layout';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import VerifyEmail from './pages/VerifyEmail';
 import Dashboard from './pages/Dashboard';
 import DesignEditor from './pages/DesignEditor';
 import MyDesigns from './pages/MyDesigns';
 import MyOrders from './pages/MyOrders';
+import CreateOrder from './pages/CreateOrder';
+import OrderPayment from './pages/OrderPayment';
 import Templates from './pages/Templates';
 import ArtistDashboard from './pages/ArtistDashboard';
+import ArtistOrders from './pages/ArtistOrders';
 import AdminDashboard from './pages/AdminDashboard';
 
 function PrivateRoute({ children, roles }: { children: React.ReactNode; roles?: string[] }) {
@@ -34,6 +38,7 @@ function App() {
           <Route index element={<Home />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="templates" element={<Templates />} />
           
           <Route
@@ -77,10 +82,34 @@ function App() {
             }
           />
           <Route
-            path="artist/*"
+            path="orders/new"
+            element={
+              <PrivateRoute>
+                <CreateOrder />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="orders/:id/payment"
+            element={
+              <PrivateRoute>
+                <OrderPayment />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="artist"
             element={
               <PrivateRoute roles={['ARTIST', 'ADMIN']}>
                 <ArtistDashboard />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="artist/orders"
+            element={
+              <PrivateRoute roles={['ARTIST', 'ADMIN']}>
+                <ArtistOrders />
               </PrivateRoute>
             }
           />
